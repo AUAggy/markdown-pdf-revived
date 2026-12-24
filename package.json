@@ -383,7 +383,7 @@
     "@types/vscode": "^1.109.0",
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.9.2",
-    "esbuild": "^0.27.3",
+    "esbuild": "^0.28.1",
     "glob": "^13.0.6",
     "mocha": "^11.7.5",
     "removeNPMAbsolutePaths": "^2.0.0",
