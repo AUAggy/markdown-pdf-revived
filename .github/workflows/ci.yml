@@ -23,7 +23,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
-      - run: npm audit --omit=dev
+      - name: Production dependency audit gate
+        run: npm run audit
       - name: Run extension integration tests
         if: runner.os != 'Linux'
         run: npm run test:integration
