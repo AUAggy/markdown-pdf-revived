@@ -384,7 +384,7 @@
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.9.2",
     "esbuild": "^0.27.3",
-    "glob": "^13.0.6",
+    "glob": "^15.0.14",
     "mocha": "^11.7.5",
     "removeNPMAbsolutePaths": "^2.0.0",
     "ts-node": "^10.9.2",
