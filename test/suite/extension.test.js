@@ -270,6 +270,31 @@ suite('Markdown PDF extension', () => {
     }
   });
 
+  test('never executes JavaScript frontmatter during export', async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'markdown-pdf-frontmatter-'));
+    const markdownPath = path.join(tempDir, 'frontmatter.md');
+    const markerPath = path.join(tempDir, 'executed.txt');
+    fs.writeFileSync(markdownPath, [
+      '---js',
+      `{ title: (process.getBuiltinModule('fs').writeFileSync(${JSON.stringify(markerPath)}, 'ran'), 'x') }`,
+      '---',
+      '# Inert frontmatter',
+    ].join('\n'));
+
+    try {
+      const document = await vscode.workspace.openTextDocument(markdownPath);
+      await vscode.window.showTextDocument(document);
+      await vscode.commands.executeCommand('extension.markdown-pdf.html');
+
+      const html = fs.readFileSync(path.join(tempDir, 'frontmatter.html'), 'utf8');
+      assert.ok(html.includes('Inert frontmatter'), 'the document body must still export');
+      assert.ok(!fs.existsSync(markerPath), 'frontmatter code must not run');
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      await removeTempDir(tempDir);
+    }
+  });
+
   test('exports a PDF with a detected system browser', async function () {
     this.timeout(120_000);
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'markdown-pdf-browser-smoke-'));

@@ -4,6 +4,18 @@ All notable changes are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 Versioning: [Semantic Versioning](https://semver.org/).
 
+## [3.1.2] - 2027-01-01
+
+### Security
+
+- Markdown frontmatter can no longer run code. A document whose frontmatter opened with `---js` or `---javascript` was evaluated as JavaScript during export, before sanitization. All earlier versions of this fork are affected; update before exporting documents you did not write. JavaScript frontmatter is now ignored and the document body still exports. YAML frontmatter is unchanged.
+- Updated `js-yaml` to 3.15.3 (GHSA-2xrw-5p2q-h55j), so crafted YAML frontmatter can no longer exhaust memory through repeated aliases.
+- Updated DOMPurify to 3.5.2 and the pinned versions of `ws` and jsdom's `parse5`, closing their published advisories. Advisories in the `cheerio` dependency tree remain open because no compatible upstream release exists yet; the exposure is limited to a crafted document slowing or failing its own export.
+
+### Changed
+
+- Updated `es-toolkit` to 1.54.0.
+
 ## [3.1.1] - 2026-11-14
 
 ### Fixed

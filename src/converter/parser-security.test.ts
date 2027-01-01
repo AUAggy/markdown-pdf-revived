@@ -7,6 +7,7 @@
 //   markdown-it GHSA-vfgh-jcmw-g37q  quadratic inline-HTML parsing (html: true)   fixed 14.3.3
 //   markdown-it GHSA-gfr2-rv44-r23c  quadratic multi-line reference definitions   fixed 14.3.3
 //   js-yaml     GHSA-2883-xcg3-v3hh  empty merge sources bypass CPU limit         fixed 3.15.2
+//   js-yaml     GHSA-2xrw-5p2q-h55j  alias fan-out in sequence keys               fixed 3.15.3
 //
 // Pathological (CPU-blowup) inputs run in child processes with hard timeouts
 // in parser-adversarial.test.ts. This file stays fast and deterministic.
@@ -14,6 +15,7 @@
 import * as assert from 'assert';
 import * as path from 'path';
 import { markdownItKaTeX } from './katex';
+import { parseFrontmatter } from './markdown';
 
 // Mocha globals (no @types/mocha in strict mode — declare minimally)
 declare function describe(title: string, fn: () => void): void;
@@ -73,11 +75,11 @@ describe('parser security floors (workstream A)', () => {
     );
   });
 
-  it('js-yaml loaded by gray-matter is at least 3.15.2 (GHSA-2883-xcg3-v3hh)', () => {
+  it('js-yaml loaded by gray-matter is at least 3.15.3 (GHSA-2883-xcg3-v3hh, GHSA-2xrw-5p2q-h55j)', () => {
     const { version } = grayMatterJsYaml();
     assert.ok(
-      versionAtLeast(version, '3.15.2'),
-      `gray-matter resolves js-yaml ${version}, below the patched floor 3.15.2`
+      versionAtLeast(version, '3.15.3'),
+      `gray-matter resolves js-yaml ${version}, below the patched floor 3.15.3`
     );
   });
 });
@@ -128,11 +130,8 @@ describe('parser ordinary output regression (workstream A)', () => {
 });
 
 describe('frontmatter parsing via gray-matter (workstream A2)', () => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const grayMatter = requireFn('gray-matter') as (s: string) => { data: Record<string, unknown>; content: string };
-
   it('parses title, per-document options and unicode values', () => {
-    const { data, content } = grayMatter('---\ntitle: "Über título"\nbreaks: true\nmath: false\n---\n\n# Body\n');
+    const { data, content } = parseFrontmatter('---\ntitle: "Über título"\nbreaks: true\nmath: false\n---\n\n# Body\n');
     assert.strictEqual(data['title'], 'Über título');
     assert.strictEqual(data['breaks'], true);
     assert.strictEqual(data['math'], false);
@@ -140,13 +139,13 @@ describe('frontmatter parsing via gray-matter (workstream A2)', () => {
   });
 
   it('parses benign aliases and merge keys', () => {
-    const { data } = grayMatter('---\nbase: &b { a: 1, b: 2 }\ndoc:\n  <<: [*b]\n  c: 3\n---\nx\n');
+    const { data } = parseFrontmatter('---\nbase: &b { a: 1, b: 2 }\ndoc:\n  <<: [*b]\n  c: 3\n---\nx\n');
     const doc = data['doc'] as Record<string, number>;
     assert.deepStrictEqual(doc, { a: 1, b: 2, c: 3 });
   });
 
   it('returns empty data for documents without frontmatter', () => {
-    const { data, content } = grayMatter('# No frontmatter\n');
+    const { data, content } = parseFrontmatter('# No frontmatter\n');
     assert.deepStrictEqual(data, {});
     assert.strictEqual(content.trim(), '# No frontmatter');
   });
@@ -154,6 +153,25 @@ describe('frontmatter parsing via gray-matter (workstream A2)', () => {
   it('throws on malformed YAML (export fails fast instead of hanging)', () => {
     // convertMarkdownToHtml calls gray-matter outside its inner try block;
     // the exception propagates to the export error handler in extension.ts.
-    assert.throws(() => grayMatter('---\ntitle: [unclosed\n---\nbody\n'));
+    assert.throws(() => parseFrontmatter('---\ntitle: [unclosed\n---\nbody\n'));
   });
+
+  // gray-matter evaluates JavaScript frontmatter by default: a document must
+  // never be able to run code in the extension host during export.
+  for (const language of ['js', 'javascript', 'JS', 'JavaScript', ' js']) {
+    it(`never executes frontmatter declared as "${language}"`, () => {
+      const probe = globalThis as unknown as Record<string, unknown>;
+      delete probe['__frontmatterRan'];
+      try {
+        const { data, content } = parseFrontmatter(
+          `---${language}\n{ title: (globalThis.__frontmatterRan = true, 'x') }\n---\nbody\n`
+        );
+        assert.strictEqual(probe['__frontmatterRan'], undefined, 'frontmatter code must not run');
+        assert.deepStrictEqual(data, {});
+        assert.strictEqual(content.trim(), 'body');
+      } finally {
+        delete probe['__frontmatterRan'];
+      }
+    });
+  }
 });

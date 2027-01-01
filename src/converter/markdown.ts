@@ -7,6 +7,17 @@ import { slug } from './slug';
 import { markdownItKaTeX } from './katex';
 import { safeResolvePath, safeReadFile } from '../utils/pathSecurity';
 
+// gray-matter evaluates `---js` frontmatter with eval() by default. Frontmatter
+// is untrusted document content, so the JavaScript engine is replaced with one
+// that ignores its input. gray-matter maps every js/javascript spelling here.
+const FRONTMATTER_OPTIONS = { engines: { javascript: { parse: (): object => ({}) } } };
+
+export function parseFrontmatter(text: string): { data: Record<string, unknown>; content: string } {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const grayMatter = require('gray-matter') as (s: string, options: object) => { data: Record<string, unknown>; content: string };
+  return grayMatter(text, FRONTMATTER_OPTIONS);
+}
+
 const INCLUDE_RE = /:\[[^\]]+\]\(([^)]+)\)/g;
 const MAX_INCLUDE_DEPTH = 10;
 
@@ -108,9 +119,7 @@ export interface ConvertResult {
 }
 
 export function convertMarkdownToHtml(filename: string, type: string, text: string): ConvertResult | undefined {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const grayMatter = require('gray-matter') as (s: string) => { data: Record<string, unknown>; content: string };
-  const matterParts = grayMatter(text);
+  const matterParts = parseFrontmatter(text);
 
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const vscode = require('vscode') as typeof import('vscode');
